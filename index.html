@@ -22,13 +22,29 @@ h1{font-size:20px;font-weight:600;margin:0;line-height:1.25}
 .btn{display:block;text-align:center;text-decoration:none;font-size:14.5px;font-weight:600;padding:12px 0;border-radius:12px}
 .p{background:#c0dd97;color:#173404}.o{border:1px solid #5e5e5e;color:#f2f2f2}
 .kv{display:flex;justify-content:space-between;gap:16px;font-size:13px;color:#b3b3b3;padding:9px 0;border-top:1px solid #2c2c2c}.kv b{color:#f2f2f2;font-weight:400;text-align:right}
-</style></head><body><div id="app"></div>
+</style><style>
+html[data-mode=light],html[data-mode=light] body{background:#f4f5f2;color:#1a1c1a}
+[data-mode=light] .row,[data-mode=light] .card{background:#fff;box-shadow:0 0 0 1px #e3e5e0}
+[data-mode=light] .facts,[data-mode=light] .sub,[data-mode=light] .st .d,[data-mode=light] .kv{color:#5e5e5e}
+[data-mode=light] .kv{border-top-color:#e3e5e0}[data-mode=light] .kv b{color:#1a1c1a}
+[data-mode=light] .back{color:#3b6d11}
+[data-mode=light] .o{border-color:#b3b3b3;color:#1a1c1a}
+[data-mode=light] .p{background:#3b6d11;color:#fff}
+[data-mode=light] #map{background:#e8eae6}
+.mode{margin-left:auto;background:none;border:1px solid #8a8a8a;color:inherit;font-size:12.5px;padding:6px 12px;border-radius:999px;cursor:pointer}
+</style>
+</head><body><div id="app"></div>
 <script src="https://js.arcgis.com/4.31/"></script>
 <script>
 // RallyView screen: reads the courts layer and draws the list, the small map and the court card.
 var LAYER="https://services1.arcgis.com/eGSDp8lpKe5izqVc/arcgis/rest/services/RallyView_Courts/FeatureServer/0";
 var FORM="https://survey123.arcgis.com/share/c5cf7a29a27d4c17a1cb83e6b38ae0c9?field:untitled_question_1=";
 var courts=[],picked=null,view=null,layer=null,Graphic=null,seen="";
+// Day or night look: start from the phone's setting, remember the user's choice.
+var mode="dark";try{mode=localStorage.getItem("rv-mode")||(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");}catch(e){}
+document.documentElement.dataset.mode=mode;
+function setMode(m){mode=m;document.documentElement.dataset.mode=m;try{localStorage.setItem("rv-mode",m);}catch(e){}
+ if(view)view.map.basemap=m=="light"?"gray-vector":"dark-gray-vector";draw();}
 // Turn the saved status into a word, a colour and a detail line. Older than 45 minutes counts as no report.
 function status(c){var w=c.activity_label,t=c.activity_checked;
  if(!w||!t||Date.now()-t>45*60000)return{word:"No report",cls:"n",color:"#8a8a8a",detail:""};
@@ -40,7 +56,7 @@ function status(c){var w=c.activity_label,t=c.activity_checked;
  return{word:w=="Quiet"?"Quiet":"Empty",cls:"g",color:"#97c459",detail:detail};}
 function facts(c){var cost=c.cost_value=="0"?"Free":(c.cost_value?"From $"+c.cost_value:"Members");return c.total_courts+" courts · "+cost;}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(m){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]});}
-function draw(){var h='<div class="head"><div class="logo">R</div><b>RallyView</b></div><div id="mapbox"></div>';
+function draw(){var h='<div class="head"><div class="logo">R</div><b>RallyView</b><button class="mode">'+(mode=="light"?"Night mode":"Day mode")+'</button></div><div id="mapbox"></div>';
  if(!picked){h+='<div class="sub">Courts</div>';courts.forEach(function(c,i){var s=status(c);
   h+='<div class="row" data-i="'+i+'"><div class="t"><div class="name">'+esc(c.court_name)+'</div><div class="facts">'+esc(facts(c))+'</div></div><span class="pill '+s.cls+'">'+s.word+'</span></div>';});}
  else{var c=picked,s=status(c);
@@ -56,12 +72,13 @@ function draw(){var h='<div class="head"><div class="logo">R</div><b>RallyView</
  document.getElementById("mapbox").appendChild(mapEl);
  app.querySelectorAll(".row").forEach(function(r){r.onclick=function(){pick(courts[+r.dataset.i]);};});
  var b=app.querySelector(".back");if(b)b.onclick=function(){pick(null);};
+ var mb=app.querySelector(".mode");if(mb)mb.onclick=function(){setMode(mode=="light"?"dark":"light");};
  pins();}
 function pick(c){picked=c||null;draw();window.scrollTo(0,0);
  if(view){if(picked)view.goTo({center:[picked.longitude,picked.latitude],zoom:11});else view.goTo({center:[-117.55,33.88],zoom:7});}}
 function pins(){if(!layer||!Graphic)return;layer.removeAll();courts.forEach(function(c){var s=status(c),big=picked&&picked.court_id==c.court_id;
  layer.add(new Graphic({geometry:{type:"point",longitude:c.longitude,latitude:c.latitude},attributes:{id:c.court_id},
-  symbol:{type:"simple-marker",color:s.color,size:big?18:12,outline:{color:big?"#f2f2f2":"#141614",width:2}}}));});}
+  symbol:{type:"simple-marker",color:s.color,size:big?18:12,outline:{color:big?(mode=="light"?"#1a1c1a":"#f2f2f2"):(mode=="light"?"#ffffff":"#141614"),width:2}}}));});}
 function load(){fetch(LAYER+"/query?where=1%3D1&outFields=*&returnGeometry=false&f=json&_="+Date.now()).then(function(r){return r.json();}).then(function(d){
  var now=JSON.stringify(d.features);if(now==seen)return;seen=now;
  courts=d.features.map(function(f){return f.attributes;}).sort(function(a,b){return a.court_name<b.court_name?-1:1;});
@@ -69,7 +86,7 @@ function load(){fetch(LAYER+"/query?where=1%3D1&outFields=*&returnGeometry=false
 draw();load();setInterval(load,60000);
 require(["esri/Map","esri/views/MapView","esri/layers/GraphicsLayer","esri/Graphic"],function(Map,MapView,GraphicsLayer,G){
  Graphic=G;layer=new GraphicsLayer();
- view=new MapView({container:"map",map:new Map({basemap:"dark-gray-vector",layers:[layer]}),center:[-117.55,33.88],zoom:7,ui:{components:["attribution"]}});
+ view=new MapView({container:"map",map:new Map({basemap:mode=="light"?"gray-vector":"dark-gray-vector",layers:[layer]}),center:[-117.55,33.88],zoom:7,ui:{components:["attribution"]}});
  view.on("click",function(e){view.hitTest(e).then(function(r){var hit=r.results.filter(function(x){return x.graphic&&x.graphic.layer===layer;})[0];
   if(hit)pick(courts.filter(function(c){return c.court_id==hit.graphic.attributes.id;})[0]);});});
  pins();});

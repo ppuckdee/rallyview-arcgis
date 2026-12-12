@@ -7,7 +7,7 @@
 .head{display:flex;align-items:center;gap:8px;padding:14px 16px}
 .logo{width:28px;height:28px;border-radius:50%;background:#c0dd97;color:#173404;display:flex;align-items:center;justify-content:center;font-weight:700}
 .head b{font-size:17px;font-weight:600}
-#map{height:120px;margin:0 12px;border-radius:14px;overflow:hidden;background:#23262a}
+#map{height:190px;margin:0 12px;border-radius:14px;overflow:hidden;background:#23262a}
 .sub{margin:16px 16px 8px;color:#b3b3b3;font-size:13px}
 .row{background:#1f221f;border-radius:14px;padding:13px 14px;margin:0 12px 8px;display:flex;align-items:center;gap:10px;cursor:pointer}
 .row .t{flex:1;min-width:0}.name{font-size:15px;font-weight:600;line-height:1.3}.facts{color:#b3b3b3;font-size:12.5px;margin-top:2px}
@@ -58,7 +58,7 @@ function draw(){var h='<div class="head"><div class="logo">R</div><b>RallyView</
  var b=app.querySelector(".back");if(b)b.onclick=function(){pick(null);};
  pins();}
 function pick(c){picked=c||null;draw();window.scrollTo(0,0);
- if(view){if(picked)view.goTo({center:[picked.longitude,picked.latitude],zoom:11});else view.goTo({center:[-117.6,33.9],zoom:7});}}
+ if(view){if(picked)view.goTo({center:[picked.longitude,picked.latitude],zoom:11});else view.goTo({center:[-117.55,33.88],zoom:7});}}
 function pins(){if(!layer||!Graphic)return;layer.removeAll();courts.forEach(function(c){var s=status(c),big=picked&&picked.court_id==c.court_id;
  layer.add(new Graphic({geometry:{type:"point",longitude:c.longitude,latitude:c.latitude},attributes:{id:c.court_id},
   symbol:{type:"simple-marker",color:s.color,size:big?18:12,outline:{color:big?"#f2f2f2":"#141614",width:2}}}));});}
@@ -69,7 +69,7 @@ function load(){fetch(LAYER+"/query?where=1%3D1&outFields=*&returnGeometry=false
 draw();load();setInterval(load,60000);
 require(["esri/Map","esri/views/MapView","esri/layers/GraphicsLayer","esri/Graphic"],function(Map,MapView,GraphicsLayer,G){
  Graphic=G;layer=new GraphicsLayer();
- view=new MapView({container:"map",map:new Map({basemap:"dark-gray-vector",layers:[layer]}),center:[-117.6,33.9],zoom:7,ui:{components:["attribution"]}});
+ view=new MapView({container:"map",map:new Map({basemap:"dark-gray-vector",layers:[layer]}),center:[-117.55,33.88],zoom:7,ui:{components:["attribution"]}});
  view.on("click",function(e){view.hitTest(e).then(function(r){var hit=r.results.filter(function(x){return x.graphic&&x.graphic.layer===layer;})[0];
   if(hit)pick(courts.filter(function(c){return c.court_id==hit.graphic.attributes.id;})[0]);});});
  pins();});

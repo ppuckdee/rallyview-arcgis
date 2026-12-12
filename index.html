@@ -17,7 +17,7 @@
 .back{background:none;border:0;color:#c0dd97;font-size:14px;padding:0 0 10px;cursor:pointer}
 h1{font-size:20px;font-weight:600;margin:0;line-height:1.25}
 .st{display:flex;align-items:center;gap:8px;margin:12px 0;flex-wrap:wrap}.st .d{color:#b3b3b3;font-size:12.5px}
-.cam{width:100%;height:190px;border:0;border-radius:14px;background:#0b0b0b;display:block}
+.cam{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;background:#0b0b0b;display:block;overflow:hidden}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .btn{display:block;text-align:center;text-decoration:none;font-size:14.5px;font-weight:600;padding:12px 0;border-radius:12px}
 .p{background:#c0dd97;color:#173404}.o{border:1px solid #5e5e5e;color:#f2f2f2}
@@ -46,7 +46,7 @@ function draw(){var h='<div class="head"><div class="logo">R</div><b>RallyView</
  else{var c=picked,s=status(c);
   h+='<div class="card"><button class="back">&larr; All courts</button><h1>'+esc(c.court_name)+'</h1><div class="facts">'+esc(facts(c)+" · "+(c.indoor_outdoor||""))+'</div>'
   +'<div class="st"><span class="pill '+s.cls+'">'+s.word+'</span><span class="d">'+esc(s.detail)+'</span></div>'
-  +(c.camera_page_url?'<iframe class="cam" src="'+esc(c.camera_page_url)+'" allow="autoplay; fullscreen"></iframe>':'')
+  +(c.camera_page_url?'<iframe class="cam" scrolling="no" src="'+esc(c.camera_page_url)+'" allow="autoplay; fullscreen"></iframe>':'')
   +'<div class="btns"><a class="btn p" target="_blank" href="'+FORM+encodeURIComponent(c.court_name)+'">Report status</a><a class="btn o" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination='+c.latitude+','+c.longitude+'">Directions</a></div>'
   +'<div class="kv"><span>Hours</span><b>'+esc(c.hours||"Not listed").split(" | ").join("<br>")+'</b></div>'
   +'<div class="kv"><span>Address</span><b>'+esc(c.address)+'</b></div><div class="kv"><span>Open play</span><b>'+esc(c.open_play)+'</b></div></div>';}

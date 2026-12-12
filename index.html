@@ -56,14 +56,21 @@ function status(c){var w=c.activity_label,t=c.activity_checked;
  if(w=="Moderately busy")return{word:"Moderate",cls:"a",color:"#ef9f27",detail:detail};
  if(w=="Camera unavailable")return{word:"No camera",cls:"n",color:"#8a8a8a",detail:detail};
  return{word:w=="Quiet"?"Quiet":"Empty",cls:"g",color:"#97c459",detail:detail};}
+var REPORTS="https://services1.arcgis.com/eGSDp8lpKe5izqVc/arcgis/rest/services/survey123_c5cf7a29a27d4c17a1cb83e6b38ae0c9_results/FeatureServer/0",reports={},seenR="";
+// Newest player report (Survey123 form) for a court. Older than 2 hours is ignored.
+function reported(c){var r=reports[c.court_name];if(!r||Date.now()-r.t>120*60000)return"No recent reports";
+ return r.word+" · "+new Date(r.t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});}
+function loadReports(){fetch(REPORTS+"/query?where=1%3D1&outFields=untitled_question_1,how_busy_is_it_right_now,CreationDate&orderByFields=CreationDate+DESC&resultRecordCount=200&returnGeometry=false&f=json&_="+Date.now()).then(function(r){return r.json();}).then(function(d){
+ var m={};(d.features||[]).forEach(function(f){var a=f.attributes,n=String(a.untitled_question_1||"").trim();if(!m[n])m[n]={word:String(a.how_busy_is_it_right_now||"").replace(/_/g," "),t:a.CreationDate};});
+ var now=JSON.stringify(m);if(now==seenR)return;seenR=now;reports=m;draw();}).catch(function(){});}
 function facts(c){var cost=c.cost_value=="0"?"Free":(c.cost_value?"From $"+c.cost_value:"Members");return c.total_courts+" courts · "+cost;}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(m){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]});}
 function draw(){var h='<div class="head"><svg class="logo" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="14" fill="#c0dd97"/><g fill="#173404"><circle cx="14" cy="6.5" r="1.7"/><circle cx="7.5" cy="10.5" r="1.7"/><circle cx="20.5" cy="10.5" r="1.7"/><circle cx="14" cy="14" r="1.7"/><circle cx="7.5" cy="17.5" r="1.7"/><circle cx="20.5" cy="17.5" r="1.7"/><circle cx="14" cy="21.5" r="1.7"/></g></svg><b>RallyView</b><button class="mode" aria-label="Switch between day and night mode">'+(mode=="light"?SUN:MOON)+'</button></div><div id="mapbox"></div>';
  if(!picked){h+='<div class="sub">Courts</div>';courts.forEach(function(c,i){var s=status(c);
-  h+='<div class="row" data-i="'+i+'"><div class="t"><div class="name">'+esc(c.court_name)+'</div><div class="facts">'+esc(facts(c))+'</div></div><span class="pill '+s.cls+'">'+s.word+'</span></div>';});}
+  h+='<div class="row" data-i="'+i+'"><div class="t"><div class="name">'+esc(c.court_name)+'</div><div class="facts">'+esc(facts(c))+'</div><div class="facts">Reported status: '+esc(reported(c))+'</div></div><span class="pill '+s.cls+'">'+s.word+'</span></div>';});}
  else{var c=picked,s=status(c);
   h+='<div class="card"><button class="back">&larr; All courts</button><h1>'+esc(c.court_name)+'</h1><div class="facts">'+esc(facts(c)+" · "+(c.indoor_outdoor||""))+'</div>'
-  +'<div class="st"><span class="pill '+s.cls+'">'+s.word+'</span><span class="d">'+esc(s.detail)+'</span></div>'
+  +'<div class="st"><span class="pill '+s.cls+'">'+s.word+'</span><span class="d">'+esc(s.detail)+'</span></div><div class="facts" style="margin:0 0 12px">Reported status: <b>'+esc(reported(c))+'</b></div>'
   +(c.camera_page_url?'<iframe class="cam" scrolling="no" src="'+esc(c.camera_page_url)+'" allow="autoplay; fullscreen"></iframe>':'')
   +'<div class="btns"><a class="btn p" target="_blank" href="'+FORM+encodeURIComponent(c.court_name)+'">Report status</a><a class="btn o" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination='+c.latitude+','+c.longitude+'">Directions</a></div>'
   +'<div class="kv"><span>Hours</span><b>'+esc(c.hours||"Not listed").split(" | ").join("<br>")+'</b></div>'
@@ -85,7 +92,7 @@ function load(){fetch(LAYER+"/query?where=1%3D1&outFields=*&returnGeometry=false
  var now=JSON.stringify(d.features);if(now==seen)return;seen=now;
  courts=d.features.map(function(f){return f.attributes;}).sort(function(a,b){var ra=a.court_id=="RV004"?0:1,rb=b.court_id=="RV004"?0:1;return ra-rb||(a.court_name<b.court_name?-1:1);});
  if(picked)picked=courts.filter(function(c){return c.court_id==picked.court_id;})[0]||null;draw();});}
-draw();load();setInterval(load,60000);
+draw();load();loadReports();setInterval(function(){load();loadReports();},60000);
 require(["esri/Map","esri/views/MapView","esri/layers/GraphicsLayer","esri/Graphic"],function(Map,MapView,GraphicsLayer,G){
  Graphic=G;layer=new GraphicsLayer();
  view=new MapView({container:"map",map:new Map({basemap:mode=="light"?"gray-vector":"dark-gray-vector",layers:[layer]}),center:[-117.55,33.88],zoom:7,ui:{components:["attribution"]}});

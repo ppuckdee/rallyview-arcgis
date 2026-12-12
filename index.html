@@ -1,0 +1,76 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RallyView</title>
+<link rel="stylesheet" href="https://js.arcgis.com/4.31/esri/themes/dark/main.css">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#141614;color:#f2f2f2;font-family:-apple-system,"Avenir Next",Helvetica,Arial,sans-serif}
+#app{max-width:520px;margin:0 auto;min-height:100%;padding-bottom:24px}
+.head{display:flex;align-items:center;gap:8px;padding:14px 16px}
+.logo{width:28px;height:28px;border-radius:50%;background:#c0dd97;color:#173404;display:flex;align-items:center;justify-content:center;font-weight:700}
+.head b{font-size:17px;font-weight:600}
+#map{height:120px;margin:0 12px;border-radius:14px;overflow:hidden;background:#23262a}
+.sub{margin:16px 16px 8px;color:#b3b3b3;font-size:13px}
+.row{background:#1f221f;border-radius:14px;padding:13px 14px;margin:0 12px 8px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.row .t{flex:1;min-width:0}.name{font-size:15px;font-weight:600;line-height:1.3}.facts{color:#b3b3b3;font-size:12.5px;margin-top:2px}
+.pill{font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:999px;white-space:nowrap}
+.g{background:#c0dd97;color:#173404}.a{background:#fac775;color:#412402}.r{background:#f7c1c1;color:#501313}.n{background:#d1d1d1;color:#2c2c2c}
+.card{background:#1b1e1b;border-radius:18px 18px 0 0;margin-top:12px;padding:16px}
+.back{background:none;border:0;color:#c0dd97;font-size:14px;padding:0 0 10px;cursor:pointer}
+h1{font-size:20px;font-weight:600;margin:0;line-height:1.25}
+.st{display:flex;align-items:center;gap:8px;margin:12px 0;flex-wrap:wrap}.st .d{color:#b3b3b3;font-size:12.5px}
+.cam{width:100%;height:190px;border:0;border-radius:14px;background:#0b0b0b;display:block}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.btn{display:block;text-align:center;text-decoration:none;font-size:14.5px;font-weight:600;padding:12px 0;border-radius:12px}
+.p{background:#c0dd97;color:#173404}.o{border:1px solid #5e5e5e;color:#f2f2f2}
+.kv{display:flex;justify-content:space-between;gap:16px;font-size:13px;color:#b3b3b3;padding:9px 0;border-top:1px solid #2c2c2c}.kv b{color:#f2f2f2;font-weight:400;text-align:right}
+</style></head><body><div id="app"></div>
+<script src="https://js.arcgis.com/4.31/"></script>
+<script>
+// RallyView screen: reads the courts layer and draws the list, the small map and the court card.
+var LAYER="https://services1.arcgis.com/eGSDp8lpKe5izqVc/arcgis/rest/services/RallyView_Courts/FeatureServer/0";
+var FORM="https://survey123.arcgis.com/share/c5cf7a29a27d4c17a1cb83e6b38ae0c9?field:untitled_question_1=";
+var courts=[],picked=null,view=null,layer=null,Graphic=null,seen="";
+// Turn the saved status into a word, a colour and a detail line. Older than 45 minutes counts as no report.
+function status(c){var w=c.activity_label,t=c.activity_checked;
+ if(!w||!t||Date.now()-t>45*60000)return{word:"No report",cls:"n",color:"#8a8a8a",detail:""};
+ var time=new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+ var detail=(c.active_courts!=null?c.active_courts+" of "+c.watched_courts+" courts in use · ":"")+time;
+ if(w=="Busy")return{word:"Busy",cls:"r",color:"#e24b4a",detail:detail};
+ if(w=="Moderately busy")return{word:"Moderate",cls:"a",color:"#ef9f27",detail:detail};
+ if(w=="Camera unavailable")return{word:"No camera",cls:"n",color:"#8a8a8a",detail:time};
+ return{word:w=="Quiet"?"Quiet":"Empty",cls:"g",color:"#97c459",detail:detail};}
+function facts(c){var cost=c.cost_value=="0"?"Free":(c.cost_value?"From $"+c.cost_value:"Members");return c.total_courts+" courts · "+cost;}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(m){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]});}
+function draw(){var h='<div class="head"><div class="logo">R</div><b>RallyView</b></div><div id="mapbox"></div>';
+ if(!picked){h+='<div class="sub">Courts</div>';courts.forEach(function(c,i){var s=status(c);
+  h+='<div class="row" data-i="'+i+'"><div class="t"><div class="name">'+esc(c.court_name)+'</div><div class="facts">'+esc(facts(c))+'</div></div><span class="pill '+s.cls+'">'+s.word+'</span></div>';});}
+ else{var c=picked,s=status(c);
+  h+='<div class="card"><button class="back">&larr; All courts</button><h1>'+esc(c.court_name)+'</h1><div class="facts">'+esc(facts(c)+" · "+(c.indoor_outdoor||""))+'</div>'
+  +'<div class="st"><span class="pill '+s.cls+'">'+s.word+'</span><span class="d">'+esc(s.detail)+'</span></div>'
+  +(c.camera_page_url?'<iframe class="cam" src="'+esc(c.camera_page_url)+'" allow="autoplay; fullscreen"></iframe>':'')
+  +'<div class="btns"><a class="btn p" target="_blank" href="'+FORM+encodeURIComponent(c.court_name)+'">Report status</a><a class="btn o" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination='+c.latitude+','+c.longitude+'">Directions</a></div>'
+  +'<div class="kv"><span>Hours</span><b>'+esc(c.hours||"Not listed").split(" | ").join("<br>")+'</b></div>'
+  +'<div class="kv"><span>Address</span><b>'+esc(c.address)+'</b></div><div class="kv"><span>Open play</span><b>'+esc(c.open_play)+'</b></div></div>';}
+ var app=document.getElementById("app"),mapEl=document.getElementById("map");
+ if(mapEl)mapEl.remove();app.innerHTML=h;
+ if(!mapEl){mapEl=document.createElement("div");mapEl.id="map";}
+ document.getElementById("mapbox").appendChild(mapEl);
+ app.querySelectorAll(".row").forEach(function(r){r.onclick=function(){pick(courts[+r.dataset.i]);};});
+ var b=app.querySelector(".back");if(b)b.onclick=function(){pick(null);};
+ pins();}
+function pick(c){picked=c||null;draw();window.scrollTo(0,0);
+ if(view){if(picked)view.goTo({center:[picked.longitude,picked.latitude],zoom:11});else view.goTo({center:[-117.6,33.9],zoom:7});}}
+function pins(){if(!layer||!Graphic)return;layer.removeAll();courts.forEach(function(c){var s=status(c),big=picked&&picked.court_id==c.court_id;
+ layer.add(new Graphic({geometry:{type:"point",longitude:c.longitude,latitude:c.latitude},attributes:{id:c.court_id},
+  symbol:{type:"simple-marker",color:s.color,size:big?18:12,outline:{color:big?"#f2f2f2":"#141614",width:2}}}));});}
+function load(){fetch(LAYER+"/query?where=1%3D1&outFields=*&returnGeometry=false&f=json&_="+Date.now()).then(function(r){return r.json();}).then(function(d){
+ var now=JSON.stringify(d.features);if(now==seen)return;seen=now;
+ courts=d.features.map(function(f){return f.attributes;}).sort(function(a,b){return a.court_name<b.court_name?-1:1;});
+ if(picked)picked=courts.filter(function(c){return c.court_id==picked.court_id;})[0]||null;draw();});}
+draw();load();setInterval(load,60000);
+require(["esri/Map","esri/views/MapView","esri/layers/GraphicsLayer","esri/Graphic"],function(Map,MapView,GraphicsLayer,G){
+ Graphic=G;layer=new GraphicsLayer();
+ view=new MapView({container:"map",map:new Map({basemap:"dark-gray-vector",layers:[layer]}),center:[-117.6,33.9],zoom:7,ui:{components:["attribution"]}});
+ view.on("click",function(e){view.hitTest(e).then(function(r){var hit=r.results.filter(function(x){return x.graphic&&x.graphic.layer===layer;})[0];
+  if(hit)pick(courts.filter(function(c){return c.court_id==hit.graphic.attributes.id;})[0]);});});
+ pins();});
+</script></body></html>
